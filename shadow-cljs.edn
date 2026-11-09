@@ -6,7 +6,7 @@
    :asset-path        "/js"
    :output-dir        "resources/public/js"
    :module-hash-names true
-   :git-inject        {:version-pattern "^(.*)$"}
+   :git-inject        {:version-pattern "^(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?)$"}
    :devtools          {:preloads [portal.shadow.preload]}
    :build-hooks       [(shadow-git-inject.core/hook)
                        (hooks/copy-assets

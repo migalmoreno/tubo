@@ -4,26 +4,51 @@
 Tubo is a streaming front-end focused on bringing the [[https://newpipe.net/][NewPipe]] experience to the web. It aims at providing a clean and simple user interface to consume media from various streaming platforms.
 
 * Installation
-There's a Docker Compose file available which you can run locally like this:
+Tubo is packaged as a Nix flake that exposes a NixOS module. Add it as an input and enable it in your configuration:
 
-#+begin_src sh
-cd /path/to/tubo
-docker compose up -d
+#+begin_src nix
+{
+  inputs.tubo.url = "github:migalmoreno/tubo";
+  inputs.tubo.inputs.nixpkgs.follows = "nixpkgs";
+}
 #+end_src
+
+#+begin_src nix
+{
+  imports = [ inputs.tubo.nixosModules.default ];
+
+  services.tubo = {
+    enable = true;
+    port = 3000;
+    frontend.port = 8080;
+    frontend.openFirewall = true;
+  };
+}
+#+end_src
+
+By default this provisions a local PostgreSQL database, generates a random password for it, and runs the backend, the background helper and an =nginx= instance serving the compiled frontend.
 
 * Configuration
-The main configuration file for all services lies in =resources/config.edn=. You can override this file with your preferred settings. If you use Docker you can use environment variables to configure certain deployment settings like the port where a service is running, or for settings which don't have a corresponding environment variable you can create a bind mount to a custom configuration file in the =backend= service:
+The default configuration lies in =resources/config.edn= and is bundled into the backend. Most deployment settings are driven by environment variables and are exposed as NixOS module options (see =nix/module.nix= for the full list, including =database=, =settings= and =frontend=). For settings that don't have a corresponding option you can add extra environment variables through =services.tubo.settings=:
 
-#+begin_src yaml
-services:
-  backend:
-    # ...
-    volumes:
-      - /path/to/your/config.edn:/app/resources/config.edn
+#+begin_src nix
+{
+  services.tubo.settings.ENABLE_REGISTRATIONS = "false";
+}
 #+end_src
 
+If you need to override more than environment variables allow, point =services.tubo.configFile= at a complete =config.edn=. The backend reads it from the path in the =TUBO_CONFIG= environment variable, falling back to the bundled file when unset:
+
+#+begin_src nix
+{
+  services.tubo.configFile = ./config.edn;
+}
+#+end_src
+
+The file is copied into the Nix store, so keep secrets out of it and use the =database= options or =environmentFile= for those instead.
+
 * Development Setup
-To get a development environment set up, enter the Nix dev shell, which will install front-end dependencies automatically:
+To get a development environment set up, enter the Nix dev shell, which will install the project dependencies automatically:
 
 #+begin_src sh
 nix develop
@@ -43,6 +68,26 @@ psql
 #+end_src
 
 Or by accessing a local =pgweb= instance in your browser at [[http://localhost:8081]]
+
+The flake exposes three packages:
+
+#+begin_src sh
+nix build .#backend    # backend uberjar + launcher
+nix build .#frontend   # compiled static frontend
+nix build .#bg-helper  # background helper node script
+#+end_src
+
+The backend and bg-helper Clojure dependencies are resolved offline from =deps-lock.json=, and the frontend and bg-helper JavaScript dependencies from the hash pinned in =nix/packages.nix=. When you change =deps.edn= regenerate the lock file:
+
+#+begin_src sh
+nix run github:jlesquembre/clj-nix#deps-lock
+#+end_src
+
+When you change =package.json= update =npmDepsHash= in =nix/packages.nix=:
+
+#+begin_src sh
+nix run nixpkgs#prefetch-npm-deps -- package-lock.json
+#+end_src
 
 ** CLI
 To start the front-end development server with hot-reload support, run:

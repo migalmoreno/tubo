@@ -2,7 +2,7 @@
   (:require
    [aero.core :as aero]
    [integrant.core :as ig]
-   [clojure.java.io :refer [resource]]
+   [clojure.java.io :refer [file resource]]
    tubo.config
    tubo.db
    tubo.extractors.newpipe
@@ -15,4 +15,6 @@
 
 (defn config
   [profile]
-  (:tubo/system (aero/read-config (resource "config.edn") {:profile profile})))
+  (let [src (or (some-> (System/getenv "TUBO_CONFIG") file)
+                (resource "config.edn"))]
+    (:tubo/system (aero/read-config src {:profile profile}))))
