@@ -360,7 +360,7 @@ in
         serviceConfig = hardened // {
           ExecStart = "${lib.getExe pkgs.nginx} -e stderr -c ${pkgs.writeText "tubo-frontend-nginx.conf" ''
             daemon off;
-            pid /run/tubo-nginx/nginx.pid;
+            pid /run/tubo-frontend/nginx.pid;
             error_log stderr;
             events { }
             http {
@@ -380,7 +380,7 @@ in
           ''}";
           User = cfg.user;
           Group = cfg.group;
-          RuntimeDirectory = "tubo-nginx";
+          RuntimeDirectory = "tubo-frontend";
           RuntimeDirectoryMode = "0700";
           Restart = "on-failure";
         };
